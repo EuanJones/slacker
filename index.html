@@ -269,6 +269,39 @@
   .fan-band{fill:var(--primary)}
   .demo-replay{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:95;font:inherit;font-weight:800;font-size:14px;background:#e8443a;color:#fff;border:3px solid var(--line);border-radius:999px;padding:10px 16px;box-shadow:3px 3px 0 var(--shadow-c);cursor:pointer}
 
+  /* 第 30 天：夜空煙火 → 鏡頭下移 → 浪上划船 */
+  .party-stage.sea-mode{height:224px;background:#141a3a;border-bottom-color:color-mix(in srgb, var(--line) 30%, transparent)}
+  .party-stage.sea-mode .lanterns,.party-stage.sea-mode .parade{display:none}
+  .sea-scene{position:absolute;inset:0;overflow:hidden}
+  .sea-world{position:absolute;left:0;right:0;top:0;height:200%;transition:transform 1.9s cubic-bezier(.65,0,.3,1)}
+  .sea-world.fg{z-index:2;pointer-events:none}
+  .fw-layer{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+  .sea-world.panned{transform:translateY(-50%)}
+  .sky{position:absolute;left:0;right:0;top:0;height:50%;background:linear-gradient(#0d1230, #1b2350 70%, #2a2f63)}
+    .star{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff6d6;animation:twinkle 1.8s ease-in-out infinite alternate}
+  @keyframes twinkle{from{opacity:.25;transform:scale(.7)}to{opacity:1;transform:scale(1.15)}}
+  .sea{position:absolute;left:0;right:0;top:50%;height:50%;
+    background:linear-gradient(#2a2f63 0%, color-mix(in srgb, var(--primary) 30%, #3a3f7a) 38%, color-mix(in srgb, var(--accent) 22%, #4a4f8a) 56%)}
+  .sea .moon{position:absolute;top:14px;left:22px;width:30px;height:30px;border-radius:50%;background:#fff3c4;border:2.5px solid #2b2118;box-shadow:0 0 0 6px rgba(255,243,196,.15)}
+  .wave-layer{position:absolute;left:0;right:0;bottom:0;overflow:hidden;pointer-events:none}
+  .wave-layer svg{position:absolute;left:0;top:0;height:100%;animation:waveScroll linear infinite}
+  @keyframes waveScroll{from{transform:translateX(0)}to{transform:translateX(var(--tile))}}
+  .boats{position:absolute;left:0;right:0;bottom:0;height:100%}
+  .boat{position:absolute;bottom:12px;left:-170px;width:150px;height:104px;animation:sail 14s linear infinite backwards}
+  @keyframes sail{from{left:-170px}to{left:100%}}
+  .boat .bob{position:absolute;inset:0;animation:bob2 1.6s ease-in-out infinite alternate;transform-origin:50% 85%}
+  .boat:nth-child(even) .bob{animation-delay:-.8s}
+  @keyframes bob2{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(7px) rotate(4deg)}}
+  .boat .crew{position:absolute;bottom:29px;width:61px;height:66px}
+  .boat .crew svg{width:100%;height:100%;overflow:visible}
+  .boat .crew .hop{width:100%;height:100%;animation:hop .46s ease-in-out infinite alternate}
+  .boat .crew.c1{left:15px}.boat .crew.c2{left:71px}
+  .boat .crew.c2 .hop{animation-delay:-.23s}
+  .boat .hull{position:absolute;left:0;bottom:0;width:100%;height:auto;overflow:visible}
+  .oararm{transform-box:view-box;transform-origin:82px 72px;animation:row 1.1s ease-in-out infinite}
+  @keyframes row{0%,100%{transform:rotate(-26deg)}50%{transform:rotate(18deg)}}
+  .party-stage.sea-mode .dshadow{display:none}
+
   /* 偷偷告訴你 */
   .secret{position:relative;padding-top:26px}
   .psst{position:absolute;top:-18px;right:22px;background:var(--c3);color:var(--on-accent);border:2.5px solid var(--line);border-radius:14px;padding:4px 12px;font-weight:800;font-size:15px;transform:rotate(8deg);box-shadow:2px 2px 0 var(--shadow-c);animation:psst 1.2s ease-in-out infinite}
@@ -619,10 +652,11 @@
   <div class="rays"></div>
   <div class="rays r2"></div>
   <div class="party">
-    <div class="party-banner"><i data-ui="lantern"></i>祝・苟活達成<i data-ui="lantern" class="ml"></i></div>
+    <div class="party-banner"><i data-ui="lantern"></i><span id="partyBanner">祝・苟活達成</span><i data-ui="lantern" class="ml"></i></div>
     <div class="party-stage">
       <div class="lanterns"><i class="lantern"></i><i class="lantern"></i><i class="lantern"></i><i class="lantern"></i><i class="lantern"></i><i class="lantern"></i><i class="lantern"></i></div>
       <div class="parade" id="parade"></div>
+      <div class="sea-scene" id="seaScene" hidden></div>
     </div>
     <div class="party-body">
       <div class="party-day" id="partyDay">第 10 天</div>
@@ -663,7 +697,7 @@
 
 <script>
 (() => {
-  const VERSION = '0.9.1';
+  const VERSION = '0.10.0';
   const KEY = 'survive-salary-v1';
   const THEME_KEY = 'survive-salary-theme';
   const RESET_HOUR = 18;
@@ -1315,35 +1349,198 @@
 
   /* ---------- 第 N 天達成：祭典 popup ---------- */
   const PARTY = {
-    10: { day: '第 10 天', title: '恭喜！第十天達成！',
-          text: '日子雖然苦，但還是過下去了嘛～<br>至少陣亡的時候可以說<br>我還是坐擁著錢掛掉的…' },
+    10: { scene: 'parade', banner: '祝・苟活達成', day: '第 10 天', title: '恭喜！第十天達成！',
+          text: '日子雖然苦，但還是過下去了嘛～<br>至少陣亡的時候可以說<br>我還是坐擁著錢掛掉的…',
+          ok: '嗚嗚…繼續苟活', after: '哭完了，明天繼續撐…' },
+    30: { scene: 'sea', banner: '祝・滿月苟活', day: '第 30 天', title: '恭喜！滿一個月達成！',
+          text: '整整 30 天，風浪再大也划過來了～<br>這個月的薪水，是你一槳一槳划出來的<br>下個月，繼續在浪裡載浮載沉吧…',
+          ok: '嗚嗚…下個月也要撐住', after: '滿月了…但月底還是好窮' },
   };
-  const partyBg = $('#partyBg'), parade = $('#parade');
-  const DANCERS = 5, MARCH = 11;   // 隊伍人數、走完一趟的秒數
+  const partyBg = $('#partyBg'), parade = $('#parade'), seaScene = $('#seaScene');
+  const partyStage = partyBg.querySelector('.party-stage');
+  const DANCERS = 5, MARCH = 11;   // 第 10 天：隊伍人數、走完一趟的秒數
+  let partyCfg = null, seaTimers = [], fwRaf = 0;
+
+  // 從 dancerTpl 複製一個豆腐人 svg；rower = 把扇子換成船槳
+  function crewSVG(rower) {
+    const d = $('#dancerTpl').content.firstElementChild.cloneNode(true);
+    const svgEl = d.querySelector('svg');
+    if (rower) {
+      const g = svgEl.querySelector('.fanarm');
+      g.setAttribute('class', 'oararm');
+      g.innerHTML = `<path d="M108 34L84 128" stroke="${K}" stroke-width="7" stroke-linecap="round"/>
+        <path d="M108 34L84 128" stroke="#c98a4a" stroke-width="3.6" stroke-linecap="round"/>
+        <path d="M80 118Q78 134 84 138Q92 136 92 122Z" fill="#c98a4a" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M82 72Q92 74 99 66" fill="none" stroke="${K}" stroke-width="3.5" stroke-linecap="round"/>
+        <circle class="b-hand" cx="100" cy="64" r="4.5" stroke="${K}" stroke-width="2.5"/>`;
+    }
+    return svgEl.outerHTML;
+  }
+  // 浮世繪浪：一段可無縫平移的 svg（寬 = 畫面 + 一個週期）
+  function waveLayerHTML(w, h, wl, amp, fill, speed, bottom, z, reverse) {
+    const total = w + wl * 2, pts = [];
+    for (let x = 0; x <= total; x += 4) {
+      const th = x / wl * Math.PI * 2;
+      pts.push(`${x} ${(amp + 4 - amp * Math.pow(1 - Math.abs(Math.sin(th / 2)), 1.7)).toFixed(1)}`);
+    }
+    let crests = '';
+    for (let x = 0; x <= total; x += wl) {
+      const r = amp * .45 + 3;
+      crests += `<path d="M${x} 4A${r} ${r} 0 1 1 ${x + r * 1.6} ${4 + r * 1.3}" fill="none" stroke="${K}" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+        <circle cx="${x + r * 2 + 4}" cy="${6 + r}" r="2.6" fill="#fffaf0" stroke="${K}" stroke-width="1.2"/>
+        <circle cx="${x + r * 2 + 10}" cy="${9 + r}" r="2" fill="#fffaf0" stroke="${K}" stroke-width="1.1"/>`;
+    }
+    const d = `M0 ${h}L${pts.join('L')}L${total} ${h}Z`;
+    return `<div class="wave-layer" style="height:${h}px;bottom:${bottom}px;z-index:${z}">
+      <svg width="${total}" height="${h}" viewBox="0 0 ${total} ${h}" style="--tile:${reverse ? '' : '-'}${wl * (reverse ? 1 : 1)}px;${reverse ? `left:-${wl}px;` : ''}animation-duration:${speed}s">
+        <path d="${d}" fill="${fill}" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M0 ${amp + 14}${pts.map(p => { const [x, y] = p.split(' '); return `L${x} ${(+y + 10).toFixed(1)}`; }).join('').slice(0)}" fill="none" stroke="${K}" stroke-width="1.2" opacity=".18"/>
+        ${crests}</svg></div>`;
+  }
+  function buildSea() {
+    const W = partyStage.clientWidth || 380, H = partyStage.clientHeight || 224;
+    const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+    const mixC = (a, b, k) => { const h = x => { x = x.replace('#', ''); const n = parseInt(x, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+      const A = h(a), B = h(b); return `rgb(${A.map((c, i) => Math.round(c + (B[i] - c) * k)).join(',')})`; };
+    let stars = '';
+    for (let i = 0; i < 26; i++) stars += `<i class="star" style="left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 70).toFixed(1)}%;animation-delay:-${(Math.random() * 2).toFixed(2)}s"></i>`;
+    let boats = '';
+    for (let i = 0; i < 2; i++) boats += `<div class="boat" style="animation-delay:${(i * 7).toFixed(2)}s"><div class="bob">
+        <svg class="hull" viewBox="0 0 176 60" aria-hidden="true">
+          <path d="M150 22L150 -78" stroke="${K}" stroke-width="3"/>
+          <path d="M150 -76L124 -76L124 -34L150 -34Z" fill="#e8443a" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>
+          <circle cx="137" cy="-55" r="7.5" fill="#fff" stroke="${K}" stroke-width="1.8"/>
+        </svg>
+        <div class="crew c1"><div class="hop">${crewSVG(true)}</div></div>
+        <div class="crew c2"><div class="hop">${crewSVG(false)}</div></div>
+        <svg class="hull" viewBox="0 0 176 60" aria-hidden="true">
+          <path d="M3 20Q88 12 173 20L156 50Q88 60 20 50Z" fill="#b8733f" stroke="${K}" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M10 30Q88 24 166 30" fill="none" stroke="#e8443a" stroke-width="5"/>
+          <path d="M10 30Q88 24 166 30" fill="none" stroke="${K}" stroke-width="1.2" opacity=".5"/>
+          <path d="M22 42Q88 48 154 42" fill="none" stroke="${K}" stroke-width="1.4" opacity=".35"/>
+        </svg></div></div>`;
+    const c2 = v('--c2') || '#7cc6fe', back = mixC(c2, '#1d2f5e', .55), mid = mixC(c2, '#1d2f5e', .28), front = mixC(c2, '#ffffff', .22);
+    // 三層：背景（夜空＋海面漸層，會平移）→ 煙火（固定不動）→ 前景（浪＋船，會平移）
+    seaScene.innerHTML = `<div class="sea-world bg">
+        <div class="sky">${stars}</div>
+        <div class="sea"><div class="moon"></div></div></div>
+      <canvas class="fw-layer" id="fwCanvas"></canvas>
+      <div class="sea-world fg">
+        <div class="sea" style="background:none">
+          ${waveLayerHTML(W, Math.round(H * .44), 110, 11, back, 9, 0, 1, false)}
+          ${waveLayerHTML(W, Math.round(H * .30), 90, 13, mid, 6.5, 0, 2, true)}
+          <div class="boats" style="z-index:3">${boats}</div>
+          ${waveLayerHTML(W, Math.round(H * .13), 70, 8, front, 4.5, 0, 4, false)}
+        </div></div>`;
+    return { W, H };
+  }
+  // 夜空煙火：開場依序 5 簇 → 鏡頭下移（過程中持續施放）→ 定格後在背景一直放
+  // 煙火層固定不動，炸開高度限制在「平移前後都看得到的夜空」範圍（畫面上方 8%～40%）
+  function fireworks(W, H, onPan) {
+    const cv = $('#fwCanvas'), c = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = W * dpr; cv.height = H * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cs = getComputedStyle(document.documentElement);
+    const cols = ['--accent', '--primary', '--c1', '--c2', '--c3'].map(n => cs.getPropertyValue(n).trim()).concat(['#ffffff', '#ffd23f']);
+    const rockets = [], sparks = [], OPEN = 5;
+    let launched = 0, nextAuto = 0, panned = false, lastX = -999;
+    const pickX = () => { let x; do { x = W * (.12 + Math.random() * .76); } while (Math.abs(x - lastX) < W * .22); lastX = x; return x; };
+    const addRocket = t => {
+      rockets.push({ t, x: pickX(), ty: H * (.08 + Math.random() * .32), col: cols[launched % cols.length],
+        col2: cols[(launched + 3) % cols.length], done: false, flash: 0, y: H + 10, dur: .65 + Math.random() * .2 });
+      launched++;
+    };
+    for (let i = 0; i < OPEN; i++) addRocket(.25 + i * .7);
+    nextAuto = .25 + OPEN * .7;
+    const t0 = performance.now(); let last = t0;
+    const step = now => {
+      const t = (now - t0) / 1000, dt = Math.min(.05, (now - last) / 1000); last = now;
+      if (t >= nextAuto) { addRocket(t); nextAuto = t + .55 + Math.random() * .9; if (Math.random() < .3) addRocket(t + .15); }
+      c.clearRect(0, 0, W, H);
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        if (r.done) { if (r.flash <= 0) rockets.splice(i, 1); continue; }
+        if (t < r.t) continue;
+        const p = Math.min(1, (t - r.t) / r.dur), ease = 1 - Math.pow(1 - p, 2);
+        r.y = H + 10 - (H + 10 - r.ty) * ease;
+        c.strokeStyle = 'rgba(255,240,200,.85)'; c.lineWidth = 2; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(r.x, r.y); c.lineTo(r.x + Math.sin(t * 20) * 1.2, r.y + 14); c.stroke();
+        if (p >= 1) {
+          r.done = true; r.flash = 1;
+          const n = 56 + Math.floor(Math.random() * 16), big = .85 + Math.random() * .35;
+          for (let k = 0; k < n; k++) {
+            const a = k / n * Math.PI * 2 + Math.random() * .08, sp = (85 + Math.random() * 40) * big;
+            sparks.push({ x: r.x, y: r.y, px: r.x, py: r.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.25 + Math.random() * .35, age: 0, col: k % 3 ? r.col : r.col2 });
+          }
+          for (let k = 0; k < 14; k++) {
+            const a = Math.random() * Math.PI * 2, sp = 20 + Math.random() * 25;
+            sparks.push({ x: r.x, y: r.y, px: r.x, py: r.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: .9, age: 0, col: '#fffaf0' });
+          }
+          if (!panned && launched >= OPEN && rockets.filter(q => !q.done).length === 0 || (!panned && t > OPEN * .7 + .9)) { panned = true; onPan(); }
+        }
+      }
+      for (const r of rockets) if (r.flash > 0) {
+        const g = c.createRadialGradient(r.x, r.y, 0, r.x, r.y, 70);
+        g.addColorStop(0, `rgba(255,240,200,${.45 * r.flash})`); g.addColorStop(1, 'rgba(255,240,200,0)');
+        c.fillStyle = g; c.fillRect(r.x - 70, r.y - 70, 140, 140); r.flash -= dt * 2.5;
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i]; s.age += dt;
+        if (s.age > s.life) { sparks.splice(i, 1); continue; }
+        s.px = s.x; s.py = s.y;
+        s.vx *= .985; s.vy = s.vy * .985 + 40 * dt;
+        s.x += s.vx * dt; s.y += s.vy * dt;
+        const a = 1 - s.age / s.life;
+        c.globalAlpha = a; c.strokeStyle = s.col; c.lineWidth = 3;
+        c.beginPath(); c.moveTo(s.px - (s.x - s.px) * 3, s.py - (s.y - s.py) * 3); c.lineTo(s.x, s.y); c.stroke();
+        c.fillStyle = '#fffaf0'; c.beginPath(); c.arc(s.x, s.y, 1.3, 0, Math.PI * 2); c.fill();
+      }
+      c.globalAlpha = 1;
+      fwRaf = document.hidden ? 0 : requestAnimationFrame(step);
+    };
+    fwRaf = requestAnimationFrame(step);
+  }
+  function stopSea() {
+    if (fwRaf) cancelAnimationFrame(fwRaf); fwRaf = 0;
+    seaTimers.forEach(clearTimeout); seaTimers = [];
+    seaScene.innerHTML = ''; seaScene.hidden = true;
+    partyStage.classList.remove('sea-mode');
+  }
+
   function openParty(day, total) {
     const cfg = PARTY[day]; if (!cfg) return false;
+    partyCfg = cfg;
+    $('#partyBanner').textContent = cfg.banner;
     $('#partyDay').textContent = cfg.day;
     $('#partyTitle').textContent = cfg.title;
     $('#partyText').innerHTML = cfg.text;
+    $('#partyOk').textContent = cfg.ok;
     $('#partyRich').textContent = `目前坐擁 NT$${fmt0(total)}`;
-    parade.innerHTML = '';
-    const tplD = $('#dancerTpl');
-    for (let i = 0; i < DANCERS; i++) {
-      const d = tplD.content.firstElementChild.cloneNode(true);
-      d.style.animationDuration = MARCH + 's';
-      d.style.animationDelay = (i * MARCH / DANCERS) + 's';   // 一個接一個從右邊進場
-      parade.appendChild(d);
-    }
+    parade.innerHTML = ''; stopSea();
     partyBg.classList.add('show');
+    if (cfg.scene === 'sea') {
+      partyStage.classList.add('sea-mode'); seaScene.hidden = false;
+      const { W, H } = buildSea();
+      const pan = () => seaScene.querySelectorAll('.sea-world').forEach(w => w.classList.add('panned'));
+      if (reduce) pan();
+      else seaTimers.push(setTimeout(() => fireworks(W, H, () => seaTimers.push(setTimeout(pan, 300))), 450));
+    } else {
+      const tplD = $('#dancerTpl');
+      for (let i = 0; i < DANCERS; i++) {
+        const d = tplD.content.firstElementChild.cloneNode(true);
+        d.style.animationDuration = MARCH + 's';
+        d.style.animationDelay = (i * MARCH / DANCERS) + 's';   // 一個接一個從右邊進場
+        parade.appendChild(d);
+      }
+    }
     setTimeout(() => $('#partyOk').focus(), 50);
     return true;
   }
   function closeParty() {
     partyBg.classList.remove('show');
-    parade.innerHTML = '';
-    say('哭完了，明天繼續撐…');
+    parade.innerHTML = ''; stopSea();
+    say(partyCfg ? partyCfg.after : '哭完了，明天繼續撐…');
     setMood('#main', 'happy'); buddyAnim('#main', 'jump');
-    if (window.__DEMO_DAY10) $('#demoReplay').hidden = false;
+    if (window.__DEMO_PARTY) $('#demoReplay').hidden = false;
   }
   $('#partyOk').addEventListener('click', closeParty);
 
@@ -1725,14 +1922,16 @@
   applyTheme();
   BG.setMode(pref.bg);
 
-  /* ---------- demo 模式（僅 demo 頁面注入 __DEMO_DAY10 時啟用） ---------- */
-  if (window.__DEMO_DAY10) {
-    if (!load()) save({ monthly: 33000, daily: null, total: 11000, days: 10, last: cycleKey(), created: Date.now() });
+  /* ---------- demo 模式（僅 demo 頁面注入 __DEMO_PARTY = 天數 時啟用） ---------- */
+  if (window.__DEMO_DAY10 && !window.__DEMO_PARTY) window.__DEMO_PARTY = 10;
+  if (window.__DEMO_PARTY && PARTY[window.__DEMO_PARTY]) {
+    const dd = window.__DEMO_PARTY, demoTotal = dd * 1100;
+    if (!load()) save({ monthly: 33000, daily: null, total: demoTotal, days: dd, last: cycleKey(), created: Date.now() });
     const rb = document.createElement('button');
-    rb.id = 'demoReplay'; rb.className = 'demo-replay'; rb.textContent = '▶ 再看一次第 10 天'; rb.hidden = true;
-    rb.addEventListener('click', () => { rb.hidden = true; coinRain(); openParty(10, (load() || {}).total || 11000); });
+    rb.id = 'demoReplay'; rb.className = 'demo-replay'; rb.textContent = `▶ 再看一次第 ${dd} 天`; rb.hidden = true;
+    rb.addEventListener('click', () => { rb.hidden = true; coinRain(); openParty(dd, (load() || {}).total || demoTotal); });
     document.body.appendChild(rb);
-    setTimeout(() => { coinRain(); openParty(10, (load() || {}).total || 11000); }, 700);
+    setTimeout(() => { coinRain(); openParty(dd, (load() || {}).total || demoTotal); }, 700);
   }
 
   /* ---------- 啟動 ---------- */
