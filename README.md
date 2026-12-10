@@ -1,6 +1,6 @@
 # 又活過一天存錢筒 🧈💰
 
-`v0.10.1` · 私人測試版｜[更新紀錄](CHANGELOG.md)
+`v0.10.2` · 私人測試版｜[更新紀錄](CHANGELOG.md)
 
 > Take each day as it comes｜打工人的每日小確幸存錢筒
 

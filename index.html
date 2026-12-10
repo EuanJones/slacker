@@ -711,7 +711,7 @@
 
 <script>
 (() => {
-  const VERSION = '0.10.1';
+  const VERSION = '0.10.2';
   const KEY = 'survive-salary-v1';
   const THEME_KEY = 'survive-salary-theme';
   const RESET_HOUR = 18;
@@ -1197,9 +1197,7 @@
     s.days += n;
     s.last = target;
     // 祭典 popup：天數已達、但還沒看過的都排進來（補跳錯過的彩蛋）
-    const seen = Array.isArray(s.seen) ? s.seen : [];
-    const due = Object.keys(PARTY).map(Number).filter(m => m <= s.days && !seen.includes(m)).sort((a, b) => a - b);
-    if (due.length) s.seen = seen.concat(due);
+    const partyDay = dueParty(s);
     save(s);
 
     const r = e.currentTarget.getBoundingClientRect();
@@ -1230,11 +1228,9 @@
     ]);
     else line = isWeekendKey(target) ? pick(LINES_WEEKEND_DONE) : pick(LINES_DONE);
     say(line);
-    if (due.length) {
-      const missed = due.some(m => m <= beforeDays);
-      say(missed ? '等等…你好像錯過了什麼特別的日子？' : '等等…今天好像是特別的日子？');
-      partyQueue = due.slice(1);
-      setTimeout(() => openParty(due[0], s.total), 1300);
+    if (partyDay) {
+      say(partyDay <= beforeDays ? '等等…你好像錯過了什麼特別的日子？' : '等等…今天好像是特別的日子？');
+      setTimeout(() => openParty(partyDay, s.total), 1300);
     }
     countUp(before, s.total);
     setTimeout(() => { totalEl.classList.remove('bump'); void totalEl.offsetWidth; totalEl.classList.add('bump'); }, 1150);
@@ -1381,7 +1377,16 @@
   const partyBg = $('#partyBg'), parade = $('#parade'), seaScene = $('#seaScene');
   const partyStage = partyBg.querySelector('.party-stage');
   const DANCERS = 5, MARCH = 11;   // 第 10 天：隊伍人數、走完一趟的秒數
-  let partyCfg = null, seaTimers = [], fwRaf = 0, partyQueue = [];
+  let partyCfg = null, seaTimers = [], fwRaf = 0;
+  // 只看「最近一個」已達成的祭典：還沒看過就回傳天數，並把它和更早的都記為已看過（會改到 s，呼叫端負責 save）
+  function dueParty(s) {
+    const reached = Object.keys(PARTY).map(Number).filter(m => m <= s.days).sort((a, b) => a - b);
+    const latest = reached[reached.length - 1];
+    const seen = Array.isArray(s.seen) ? s.seen : [];
+    if (!latest || seen.includes(latest)) return 0;
+    s.seen = Array.from(new Set(seen.concat(reached)));
+    return latest;
+  }
 
   // 從 dancerTpl 複製一個豆腐人 svg；rower = 把扇子換成船槳
   function crewSVG(rower) {
@@ -1562,12 +1567,6 @@
     parade.innerHTML = ''; stopSea();
     say(partyCfg ? partyCfg.after : '哭完了，明天繼續撐…');
     setMood('#main', 'happy'); buddyAnim('#main', 'jump');
-    if (partyQueue.length) {   // 一次補跳多個：關掉一個再接下一個
-      const next = partyQueue.shift();
-      setTimeout(() => { say('還沒完…還有一個！'); coinRain(); }, 900);
-      setTimeout(() => openParty(next, (load() || {}).total || 0), 2200);
-      return;
-    }
     if (window.__DEMO_PARTY) $('#demoReplay').hidden = false;
   }
   $('#partyOk').addEventListener('click', closeParty);
@@ -1972,7 +1971,7 @@
     if (!force && Date.now() - lastCheck < 30 * 60 * 1000) return;
     lastCheck = Date.now();
     try {
-      fetch(location.href.split('#')[0], { cache: 'no-store' })
+      fetch(location.href.split('#')[0], { cache: 'reload' })   // reload：順便更新快取，按「重新整理」才會拿到新版
         .then(r => r.ok ? r.text() : '')
         .then(t => {
           const m = t.match(new RegExp("const VERSION = '([0-9]+\\.[0-9]+\\.[0-9]+)'"));
@@ -1990,7 +1989,16 @@
 
   /* ---------- 啟動 ---------- */
   $('#ver').textContent = `v${VERSION} · 私人測試版`;
-  if (load()) { renderMain(true); show('main'); }
+  if (load()) {
+    renderMain(true); show('main');
+    // 重新整理／打開頁面時：最近一個祭典還沒看過就補跳
+    const s0 = load(), missed = window.__DEMO_PARTY ? 0 : dueParty(s0);
+    if (missed) {
+      save(s0);
+      setTimeout(() => { say('等等…你好像錯過了什麼特別的日子？'); setMood('#main', 'happy'); buddyAnim('#main', 'jump'); coinRain(); }, 600);
+      setTimeout(() => openParty(missed, s0.total), 1900);
+    }
+  }
   else show('setup');
 })();
 </script>
